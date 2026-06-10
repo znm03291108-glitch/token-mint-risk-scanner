@@ -1,0 +1,507 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>代币增发风险检测 V1</title>
+  <style>
+    body {
+      margin: 0;
+      font-family: Arial, "Microsoft YaHei", sans-serif;
+      background: #0b0f17;
+      color: #e8eefc;
+    }
+
+    .app {
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 18px;
+    }
+
+    .card {
+      background: #121826;
+      border: 1px solid #263246;
+      border-radius: 16px;
+      padding: 16px;
+      margin-bottom: 14px;
+      box-shadow: 0 8px 20px rgba(0,0,0,0.25);
+    }
+
+    h1 {
+      font-size: 24px;
+      margin: 8px 0 6px;
+    }
+
+    h2 {
+      font-size: 18px;
+      margin: 8px 0 12px;
+    }
+
+    .desc {
+      color: #aab6cc;
+      font-size: 14px;
+      line-height: 1.6;
+    }
+
+    label {
+      display: block;
+      margin: 12px 0 6px;
+      color: #c9d5ea;
+      font-size: 14px;
+    }
+
+    input, select, button, textarea {
+      width: 100%;
+      box-sizing: border-box;
+      border-radius: 12px;
+      border: 1px solid #35445d;
+      background: #0d1320;
+      color: #e8eefc;
+      padding: 12px;
+      font-size: 15px;
+      outline: none;
+    }
+
+    textarea {
+      min-height: 90px;
+      resize: vertical;
+      word-break: break-all;
+    }
+
+    button {
+      margin-top: 14px;
+      background: #2f6bff;
+      border: none;
+      font-weight: bold;
+      cursor: pointer;
+    }
+
+    button:active {
+      transform: scale(0.99);
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 10px;
+    }
+
+    @media (min-width: 720px) {
+      .grid {
+        grid-template-columns: 1fr 1fr;
+      }
+    }
+
+    .item {
+      background: #0d1320;
+      border: 1px solid #263246;
+      border-radius: 12px;
+      padding: 12px;
+    }
+
+    .key {
+      color: #8ea0bf;
+      font-size: 13px;
+      margin-bottom: 5px;
+    }
+
+    .value {
+      font-size: 15px;
+      word-break: break-all;
+    }
+
+    .tag {
+      display: inline-block;
+      padding: 5px 9px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: bold;
+    }
+
+    .safe {
+      background: #123d2a;
+      color: #43e58f;
+    }
+
+    .warn {
+      background: #4a3510;
+      color: #ffc857;
+    }
+
+    .danger {
+      background: #4a1515;
+      color: #ff6b6b;
+    }
+
+    .extreme {
+      background: #5a102d;
+      color: #ff4fa3;
+    }
+
+    .muted {
+      color: #9aa8bd;
+    }
+
+    .risk-box {
+      padding: 14px;
+      border-radius: 14px;
+      margin-top: 10px;
+      line-height: 1.7;
+    }
+
+    .risk-low {
+      background: #0d2d20;
+      border: 1px solid #1f8c58;
+    }
+
+    .risk-mid {
+      background: #3b2b0c;
+      border: 1px solid #b8860b;
+    }
+
+    .risk-high {
+      background: #3a1010;
+      border: 1px solid #c23b3b;
+    }
+
+    .risk-extreme {
+      background: #45102a;
+      border: 1px solid #ff4fa3;
+    }
+
+    pre {
+      white-space: pre-wrap;
+      word-break: break-all;
+      background: #080c14;
+      border: 1px solid #263246;
+      padding: 12px;
+      border-radius: 12px;
+      color: #cfe1ff;
+      font-size: 13px;
+    }
+
+    .small {
+      font-size: 13px;
+      color: #9aa8bd;
+      line-height: 1.6;
+    }
+
+    .footer {
+      text-align: center;
+      color: #6e7c93;
+      font-size: 12px;
+      padding: 20px 0;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="card">
+      <h1>代币增发风险检测 V1</h1>
+      <div class="desc">
+        输入代币合约地址，检测是否存在增发、Owner 未放弃、代理升级、黑名单、暂停交易、改税等风险。
+        本工具只做安全检测，不连接钱包，不执行真实 mint。
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>开始检测</h2>
+
+      <label>选择链</label>
+      <select id="chain">
+        <option value="56">BSC / BNB Chain</option>
+        <option value="1">Ethereum</option>
+        <option value="8453">Base</option>
+        <option value="42161">Arbitrum</option>
+        <option value="137">Polygon</option>
+      </select>
+
+      <label>代币合约地址</label>
+      <input id="contract" placeholder="例如：0xcdadcc850efc7b80b83215b01b9e1bed40806efb" />
+
+      <button onclick="checkToken()">开始检测</button>
+
+      <div id="status" class="small" style="margin-top:12px;"></div>
+    </div>
+
+    <div id="result"></div>
+
+    <div class="card">
+      <h2>风险判断说明</h2>
+      <div class="small">
+        <p><b>低风险：</b>未发现 mint，owner 已放弃，无明显代理升级、黑名单、暂停、改税风险。</p>
+        <p><b>中风险：</b>存在部分权限，但未发现直接增发能力。</p>
+        <p><b>高风险：</b>存在 mint、owner 未放弃、代理升级、黑名单、暂停交易、改税等任一明显权限。</p>
+        <p><b>极高风险：</b>可增发 + 权限未放弃，或代理可升级，或检测项显示多个严重权限。</p>
+      </div>
+    </div>
+
+    <div class="footer">
+      Token Mint Risk Scanner V1 · 只做检测，不执行真实交易
+    </div>
+  </div>
+
+  <script>
+    const chainNames = {
+      "1": "Ethereum",
+      "56": "BSC / BNB Chain",
+      "8453": "Base",
+      "42161": "Arbitrum",
+      "137": "Polygon"
+    };
+
+    function yesNo(value) {
+      if (value === "1" || value === 1 || value === true) return "是";
+      if (value === "0" || value === 0 || value === false) return "否";
+      if (value === "" || value === null || value === undefined) return "未知";
+      return String(value);
+    }
+
+    function tag(value, dangerWhenYes = true) {
+      const text = yesNo(value);
+      let cls = "warn";
+      if (text === "是") cls = dangerWhenYes ? "danger" : "safe";
+      if (text === "否") cls = dangerWhenYes ? "safe" : "danger";
+      if (text === "未知") cls = "warn";
+      return `<span class="tag ${cls}">${text}</span>`;
+    }
+
+    function getField(data, keys) {
+      for (const key of keys) {
+        if (data[key] !== undefined && data[key] !== null && data[key] !== "") {
+          return data[key];
+        }
+      }
+      return "";
+    }
+
+    function riskScore(data) {
+      let score = 0;
+      const reasons = [];
+
+      const mintable = getField(data, ["is_mintable", "mintable"]);
+      const ownerChanged = getField(data, ["owner_change_balance"]);
+      const hiddenOwner = getField(data, ["hidden_owner"]);
+      const canTakeBack = getField(data, ["can_take_back_ownership"]);
+      const proxy = getField(data, ["is_proxy"]);
+      const blacklist = getField(data, ["is_blacklisted", "is_blacklist", "blacklist"]);
+      const whitelist = getField(data, ["is_whitelisted", "is_whitelist", "whitelist"]);
+      const pause = getField(data, ["transfer_pausable"]);
+      const honeypot = getField(data, ["is_honeypot"]);
+      const cannotSell = getField(data, ["cannot_sell_all"]);
+      const tradingCooldown = getField(data, ["trading_cooldown"]);
+      const personalSlippage = getField(data, ["personal_slippage_modifiable"]);
+      const selfdestruct = getField(data, ["selfdestruct"]);
+      const externalCall = getField(data, ["external_call"]);
+
+      if (mintable === "1" || mintable === 1 || mintable === true) {
+        score += 35;
+        reasons.push("检测到可增发 / mintable");
+      }
+
+      if (ownerChanged === "1" || hiddenOwner === "1" || canTakeBack === "1") {
+        score += 25;
+        reasons.push("检测到 owner 或隐藏权限风险");
+      }
+
+      if (proxy === "1" || proxy === 1 || proxy === true) {
+        score += 25;
+        reasons.push("检测到代理合约 / 可升级风险");
+      }
+
+      if (blacklist === "1" || whitelist === "1") {
+        score += 18;
+        reasons.push("检测到黑名单或白名单权限");
+      }
+
+      if (pause === "1") {
+        score += 18;
+        reasons.push("检测到暂停交易权限");
+      }
+
+      if (honeypot === "1" || cannotSell === "1") {
+        score += 40;
+        reasons.push("检测到貔貅或无法全部卖出风险");
+      }
+
+      if (tradingCooldown === "1" || personalSlippage === "1") {
+        score += 15;
+        reasons.push("检测到交易冷却或个人滑点可修改风险");
+      }
+
+      if (selfdestruct === "1" || externalCall === "1") {
+        score += 15;
+        reasons.push("检测到自毁或外部调用风险");
+      }
+
+      let level = "低风险";
+      let cls = "risk-low";
+
+      if (score >= 75) {
+        level = "极高风险";
+        cls = "risk-extreme";
+      } else if (score >= 40) {
+        level = "高风险";
+        cls = "risk-high";
+      } else if (score >= 15) {
+        level = "中风险";
+        cls = "risk-mid";
+      }
+
+      if (reasons.length === 0) {
+        reasons.push("未检测到明显严重权限，但仍需结合 BscScan / Phalcon 复查");
+      }
+
+      return { score, level, cls, reasons };
+    }
+
+    function buildMintCalldata(toAddress) {
+      const clean = toAddress.toLowerCase().replace(/^0x/, "");
+      const method = "40c10f19"; // mint(address,uint256)
+      const paddedAddress = clean.padStart(64, "0");
+      const amount = BigInt("10000000000").toString(16).padStart(64, "0");
+      return "0x" + method + paddedAddress + amount;
+    }
+
+    function renderItems(data) {
+      const fields = [
+        ["代币名称", ["token_name", "name"]],
+        ["代币符号", ["token_symbol", "symbol"]],
+        ["总供应量", ["total_supply"]],
+        ["持有人数量", ["holder_count"]],
+        ["是否可增发", ["is_mintable", "mintable"], true],
+        ["Owner 是否放弃", ["owner_address"], false],
+        ["Owner 可改余额", ["owner_change_balance"], true],
+        ["隐藏 Owner", ["hidden_owner"], true],
+        ["可取回所有权", ["can_take_back_ownership"], true],
+        ["是否代理合约", ["is_proxy"], true],
+        ["是否貔貅", ["is_honeypot"], true],
+        ["是否黑名单", ["is_blacklisted", "is_blacklist", "blacklist"], true],
+        ["是否白名单", ["is_whitelisted", "is_whitelist", "whitelist"], true],
+        ["是否可暂停交易", ["transfer_pausable"], true],
+        ["是否不能全部卖出", ["cannot_sell_all"], true],
+        ["交易冷却", ["trading_cooldown"], true],
+        ["个人滑点可修改", ["personal_slippage_modifiable"], true],
+        ["买入税", ["buy_tax"]],
+        ["卖出税", ["sell_tax"]],
+        ["是否开源", ["is_open_source"], false]
+      ];
+
+      return fields.map(([label, keys, danger]) => {
+        const value = getField(data, keys);
+        let shown = value;
+
+        if (label.includes("是否") || label.includes("Owner 可") || label.includes("隐藏") || label.includes("可取回") || label.includes("交易冷却") || label.includes("个人滑点")) {
+          shown = tag(value, danger !== false);
+        } else if (label === "Owner 是否放弃") {
+          shown = value ? `<span class="tag danger">${value}</span>` : `<span class="tag safe">未显示 Owner / 可能已放弃</span>`;
+        } else if (value === "" || value === undefined || value === null) {
+          shown = `<span class="muted">未知</span>`;
+        }
+
+        return `
+          <div class="item">
+            <div class="key">${label}</div>
+            <div class="value">${shown}</div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    async function checkToken() {
+      const chain = document.getElementById("chain").value;
+      const contract = document.getElementById("contract").value.trim();
+      const status = document.getElementById("status");
+      const result = document.getElementById("result");
+
+      result.innerHTML = "";
+
+      if (!contract || !/^0x[a-fA-F0-9]{40}$/.test(contract)) {
+        status.innerHTML = "请输入正确的 EVM 合约地址。";
+        return;
+      }
+
+      status.innerHTML = "正在检测，请稍等...";
+
+      try {
+        const url = `https://api.gopluslabs.io/api/v1/token_security/${chain}?contract_addresses=${contract}`;
+        const res = await fetch(url, {
+          method: "GET",
+          headers: {
+            "accept": "application/json"
+          }
+        });
+
+        if (!res.ok) {
+          throw new Error("接口请求失败：" + res.status);
+        }
+
+        const json = await res.json();
+
+        if (!json.result) {
+          throw new Error("接口没有返回 result。");
+        }
+
+        const lower = contract.toLowerCase();
+        const data = json.result[lower] || json.result[contract] || Object.values(json.result)[0];
+
+        if (!data) {
+          throw new Error("没有找到该合约的检测结果。");
+        }
+
+        const risk = riskScore(data);
+        const calldata = buildMintCalldata(contract);
+
+        status.innerHTML = "检测完成。";
+
+        result.innerHTML = `
+          <div class="card">
+            <h2>检测结果</h2>
+            <div class="${risk.cls} risk-box">
+              <b>风险等级：${risk.level}</b><br/>
+              风险分数：${risk.score}<br/>
+              ${risk.reasons.map(r => "· " + r).join("<br/>")}
+            </div>
+          </div>
+
+          <div class="card">
+            <h2>详细风险项</h2>
+            <div class="grid">
+              ${renderItems(data)}
+            </div>
+          </div>
+
+          <div class="card">
+            <h2>Phalcon 模拟参数</h2>
+            <div class="small">
+              下面参数只用于模拟 mint(address,uint256)，不代表一定能成功。普通钱包失败是正常的，真正要判断权限地址能否 mint，还要找 owner/admin/minter 地址。
+            </div>
+            <pre>Chain:
+${chainNames[chain] || chain}
+
+Receiver:
+${contract}
+
+Calldata:
+0x40c10f19000000000000000000000000你的钱包地址去掉0x后补齐00000000000000000000000000000000000000000000000000000002540be400
+
+Gas Limit:
+200000
+
+Gas Price:
+3</pre>
+          </div>
+
+          <div class="card">
+            <h2>原始数据</h2>
+            <pre>${JSON.stringify(data, null, 2)}</pre>
+          </div>
+        `;
+
+      } catch (err) {
+        status.innerHTML = "检测失败：" + err.message;
+      }
+    }
+  </script>
+</body>
+</html>
